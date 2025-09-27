@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Envío - Chilexpress</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: var(--color-bg-light);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--color-text-medium);
+            transition: all 0.3s;
+            text-align: center;
+        }
+        .tab.active {
+            background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+            color: white;
+            border-color: var(--color-primary);
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .info-box {
+            background: var(--color-bg-light);
+            padding: 20px;
+            border-radius: var(--radius-lg);
+            margin-top: 20px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--color-border);
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            font-weight: 600;
+            color: var(--color-text-medium);
+        }
+        .info-value {
+            color: var(--color-text-dark);
+            font-family: var(--font-family-mono);
+            font-weight: 500;
+        }
+        .loader {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .loader.active {
+            display: block;
+        }
+        .result {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="navbar-brand">📦 Sistema de Reservas</a>
+            <div class="navbar-nav">
+                <a href="/">Inicio</a>
+                <a href="/reservas.html">Reservas</a>
+                <a href="/chilexpress_envio.html" class="active">Envíos</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-narrow">
+        <h1 class="page-title">📦 Sistema de Envío Chilexpress</h1>
+        <p class="page-subtitle">Gestiona tus envíos de documentos legales</p>
+
+        <div class="card">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('crear')">Crear Envío</button>
+                <button class="tab" onclick="switchTab('tracking')">Tracking</button>
+            </div>
+
+            <div id="crear-tab" class="tab-content active">
+                <form id="envioForm">
+                    <div class="form-group">
+                        <label for="nombre">Nombre Completo *</label>
+                        <input type="text" id="nombre" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="direccion">Dirección *</label>
+                        <input type="text" id="direccion" class="form-control" placeholder="Ej: Av Providencia 1234" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="comuna">Comuna *</label>
+                        <select id="comuna" class="form-control" required>
+                            <option value="">Seleccione una comuna</option>
+                            <option value="Providencia">Providencia</option>
+                            <option value="Santiago">Santiago</option>
+                            <option value="Las Condes">Las Condes</option>
+                            <option value="Vitacura">Vitacura</option>
+                            <option value="La Reina">La Reina</option>
+                            <option value="Ñuñoa">Ñuñoa</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="telefono">Teléfono *</label>
+                            <input type="tel" id="telefono" class="form-control" placeholder="912345678" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="email">Email *</label>
+                            <input type="email" id="email" class="form-control" placeholder="correo@ejemplo.com" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">🚀 Crear Orden de Envío</button>
+                </form>
+                <div class="loader" id="loader">
+                    <div class="spinner"></div>
+                    <p class="text-muted mt-2">Procesando...</p>
+                </div>
+                <div id="result" class="result"></div>
+            </div>
+
+            <div id="tracking-tab" class="tab-content">
+                <div class="form-group">
+                    <label for="trackingInput">Número de Orden</label>
+                    <input type="text" id="trackingInput" class="form-control" placeholder="Ejemplo: 712678521505">
+                </div>
+                <button onclick="buscarTracking()" class="btn btn-primary btn-lg" style="width: 100%;">🔍 Buscar Tracking</button>
+                <div class="loader" id="loaderTracking">
+                    <div class="spinner"></div>
+                    <p class="text-muted mt-2">Buscando...</p>
+                </div>
+                <div id="trackingResult" class="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tab + '-tab').classList.add('active');
+        }
+
+        document.getElementById('envioForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const loader = document.getElementById('loader');
+            const result = document.getElementById('result');
+            loader.classList.add('active');
+            result.style.display = 'none';
+            
+            const data = {
+                nombre: document.getElementById('nombre').value,
+                direccion: document.getElementById('direccion').value,
+                comuna: document.getElementById('comuna').value,
+                telefono: document.getElementById('telefono').value,
+                email: document.getElementById('email').value
+            };
+            
+            try {
+                const response = await fetch('/api/chilexpress/crear-orden', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const responseData = await response.json();
+                loader.classList.remove('active');
+                result.style.display = 'block';
+                
+                if (responseData.success) {
+                    result.innerHTML = `
+                        <div class="alert alert-success">
+                            <strong>✅ Orden Creada Exitosamente</strong>
+                        </div>
+                        <div class="info-box">
+                            <div class="info-row">
+                                <span class="info-label">Número de Orden:</span>
+                                <span class="info-value">${responseData.ordenNumero}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Referencia:</span>
+                                <span class="info-value">${responseData.referencia}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Destinatario:</span>
+                                <span class="info-value">${data.nombre}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Dirección:</span>
+                                <span class="info-value">${data.direccion}, ${data.comuna}</span>
+                            </div>
+                        </div>
+                        <p class="text-muted mt-3">Puedes hacer seguimiento con el número de orden en la pestaña "Tracking"</p>
+                    `;
+                } else {
+                    result.innerHTML = `<div class="alert alert-danger"><strong>❌ Error al Crear Orden</strong><p class="mb-0 mt-1">${responseData.error}</p></div>`;
+                }
+            } catch (error) {
+                loader.classList.remove('active');
+                result.style.display = 'block';
+                result.innerHTML = `<div class="alert alert-danger"><strong>❌ Error de Conexión</strong><p class="mb-0 mt-1">${error.message}</p></div>`;
+            }
+        });
+
+        async function buscarTracking() {
+            const loader = document.getElementById('loaderTracking');
+            const result = document.getElementById('trackingResult');
+            const trackingInput = document.getElementById('trackingInput').value.trim();
+            
+            if (!trackingInput) {
+                alert('Por favor ingresa un número de orden');
+                return;
+            }
+            
+            loader.classList.add('active');
+            result.style.display = 'none';
+            
+            try {
+                const response = await fetch(`/api/chilexpress/tracking/orden/${trackingInput}`);
+                const data = await response.json();
+                loader.classList.remove('active');
+                result.style.display = 'block';
+                
+                if (data.success) {
+                    const trackingData = data.data.data || {};
+                    const addressData = trackingData.addressData || {};
+                    const deliveryData = trackingData.deliveryData || {};
+                    const orderData = trackingData.transportOrderData || {};
+                    
+                    result.innerHTML = `
+                        <div class="alert alert-success"><strong>📍 Información del Envío</strong></div>
+                        <div class="info-box">
+                            <div class="info-row">
+                                <span class="info-label">Número de Orden:</span>
+                                <span class="info-value">${orderData.transportOrderNumber || 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Destino:</span>
+                                <span class="info-value">${addressData.destinationCoverageCode || 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Dirección:</span>
+                                <span class="info-value">${addressData.address || 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Origen:</span>
+                                <span class="info-value">${addressData.originCoverageCode || 'N/A'}</span>
+                            </div>
+                        </div>
+                        ${trackingData.trackingEvents && trackingData.trackingEvents.length > 0 ? `
+                        <h4 class="mt-4 mb-2">📦 Historial de Eventos</h4>
+                        <div class="info-box">${trackingData.trackingEvents.map(event => `
+                            <div class="info-row">
+                                <span class="info-label">${event.eventDescription || 'Evento'}</span>
+                                <span class="info-value">${event.eventDate || ''}</span>
+                            </div>`).join('')}
+                        </div>` : '<p class="text-muted mt-3">No hay eventos de seguimiento disponibles.</p>'}
+                    `;
+                } else {
+                    let errorMessage = 'Error desconocido';
+                    if (typeof data.error === 'string') errorMessage = data.error;
+                    else if (data.error && data.error.message) errorMessage = data.error.message;
+                    else if (data.error) errorMessage = JSON.stringify(data.error, null, 2);
+                    result.innerHTML = `<div class="alert alert-danger"><strong>❌ No se encontró el envío</strong><pre class="mb-0 mt-2" style="background: rgba(0,0,0,0.05); padding: 10px; border-radius: 6px; white-space: pre-wrap;">${errorMessage}</pre></div>`;
+                }
+            } catch (error) {
+                loader.classList.remove('active');
+                result.style.display = 'block';
+                result.innerHTML = `<div class="alert alert-danger"><strong>❌ Error de Conexión</strong><p class="mb-0 mt-1">No se pudo conectar con el servidor.</p></div>`;
+            }
+        }
+    </script>
+</body>
+</html>

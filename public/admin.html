@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Administración - Estudio Jurídico</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Navbar moderna -->
+  <div class="navbar">
+    <div class="navbar-container">
+      <a href="index.html" class="navbar-brand">⚖️ Estudio Jurídico</a>
+      <div class="navbar-nav">
+        <a href="index.html">Inicio</a>
+        <a href="reservas.html">Reservar Hora</a>
+        <a href="admin.html" class="active">Administración</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">🔐 Panel de Administración</div>
+    <div class="page-subtitle">Gestión completa de reservas y citas</div>
+
+    <!-- Filtros y acciones -->
+    <div class="card">
+      <div class="card-header">
+        <h4>Filtros y acciones rápidas</h4>
+      </div>
+      <div class="card-body">
+        <div class="d-flex gap-2 align-items-center">
+          <select id="filtro-estado" class="form-control" style="max-width: 200px;">
+            <option value="">Todos los estados</option>
+            <option value="pendiente">Pendientes</option>
+            <option value="pagado">Pagados</option>
+            <option value="fallido">Fallidos</option>
+          </select>
+          
+          <select id="filtro-atencion" class="form-control" style="max-width: 200px;">
+            <option value="">Todas las atenciones</option>
+            <option value="Pendiente">Pendientes</option>
+            <option value="Atendida">Atendidas</option>
+          </select>
+          
+          <input type="date" id="filtro-fecha" class="form-control" style="max-width: 200px;">
+          
+          <button id="btnFiltrar" class="btn btn-primary">Filtrar</button>
+          <button id="btnLimpiar" class="btn btn-outline-secondary">Limpiar</button>
+          <button id="btnRefresh" class="btn btn-outline-primary">🔄 Actualizar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Estadísticas rápidas -->
+    <div class="card-grid">
+      <div class="card text-center">
+        <h3 id="stat-total" class="text-primary">-</h3>
+        <p class="text-muted">Total Reservas</p>
+      </div>
+      <div class="card text-center">
+        <h3 id="stat-pagadas" class="text-success">-</h3>
+        <p class="text-muted">Pagadas</p>
+      </div>
+      <div class="card text-center">
+        <h3 id="stat-pendientes" class="text-warning">-</h3>
+        <p class="text-muted">Pendientes</p>
+      </div>
+      <div class="card text-center">
+        <h3 id="stat-atendidas" class="text-success">-</h3>
+        <p class="text-muted">Atendidas</p>
+      </div>
+    </div>
+
+    <!-- Tabla de reservas -->
+    <div class="card">
+      <div class="card-header">
+        <h4>Lista de Reservas</h4>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table id="tabla-reservas">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Contacto</th>
+                <th>Consulta</th>
+                <th>Fecha/Hora</th>
+                <th>Estado Pago</th>
+                <th>Estado Atención</th>
+                <th>Monto</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="reservas-body">
+              <tr>
+                <td colspan="8">
+                  <div class="loading-center">
+                    <div class="spinner"></div>
+                    <p>Cargando reservas...</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detalle -->
+  <div id="modal-detalle" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2>📋 Detalle de la Reserva</h2>
+        <span class="close" onclick="cerrarModalDetalle()" style="cursor: pointer; font-size: 24px; color: #999;">&times;</span>
+      </div>
+      <div id="detalle-contenido"></div>
+      <div style="margin-top: 20px; text-align: center;">
+        <button class="btn btn-outline-secondary" onclick="cerrarModalDetalle()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Editar -->
+  <div id="modal-editar" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2>✏️ Editar Reserva</h2>
+        <span class="close" onclick="cerrarModalEditar()" style="cursor: pointer; font-size: 24px; color: #999;">&times;</span>
+      </div>
+      
+      <form id="form-editar">
+        <input type="hidden" id="editar-id">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Cliente:</label>
+            <input type="text" id="editar-nombre" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Email:</label>
+            <input type="email" id="editar-email" class="form-control" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Teléfono:</label>
+            <input type="text" id="editar-telefono" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Consulta:</label>
+            <select id="editar-consulta" class="form-control" required>
+              <option value="Consulta Civil">Consulta Civil</option>
+              <option value="Consulta Laboral">Consulta Laboral</option>
+              <option value="Consulta General">Consulta General</option>
+              <option value="Penal">Consulta Penal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Fecha:</label>
+            <input type="date" id="editar-fecha" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Hora:</label>
+            <select id="editar-hora" class="form-control" required>
+              <option value="09:00">09:00</option>
+              <option value="10:00">10:00</option>
+              <option value="11:00">11:00</option>
+              <option value="12:00">12:00</option>
+              <option value="15:00">15:00</option>
+              <option value="16:00">16:00</option>
+              <option value="17:00">17:00</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Estado de Pago:</label>
+            <select id="editar-pago" class="form-control">
+              <option value="pendiente">Pendiente</option>
+              <option value="pagado">Pagado</option>
+              <option value="fallido">Fallido</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Estado de Atención:</label>
+            <select id="editar-atencion" class="form-control">
+              <option value="Pendiente">Pendiente</option>
+              <option value="Atendida">Atendida</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
+          <button type="submit" class="btn btn-success">💾 Guardar Cambios</button>
+          <button type="button" class="btn btn-outline-secondary" onclick="cerrarModalEditar()">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>&copy; 2025 Estudio Jurídico - Panel de Administración</p>
+  </div>
+
+  <script>
+    let todasLasReservas = [];
+    let reservasFiltradas = [];
+
+    document.addEventListener('DOMContentLoaded', function() {
+      cargarReservas();
+      
+      document.getElementById('btnFiltrar').addEventListener('click', aplicarFiltros);
+      document.getElementById('btnLimpiar').addEventListener('click', limpiarFiltros);
+      document.getElementById('btnRefresh').addEventListener('click', cargarReservas);
+    });
+
+    async function cargarReservas() {
+      const tbody = document.getElementById("reservas-body");
+      tbody.innerHTML = '<tr><td colspan="8"><div class="loading-center"><div class="spinner"></div><p>Cargando reservas...</p></div></td></tr>';
+
+      try {
+        const res = await fetch("/api/reservas");
+        const data = await res.json();
+
+        todasLasReservas = data;
+        reservasFiltradas = data;
+        
+        actualizarEstadisticas(data);
+        renderizarTabla(data);
+
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error al cargar reservas</td></tr>';
+        console.error(err);
+      }
+    }
+
+    function renderizarTabla(reservas) {
+      const tbody = document.getElementById("reservas-body");
+      tbody.innerHTML = "";
+
+      if (reservas.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No se encontraron reservas</td></tr>';
+        return;
+      }
+
+      reservas.forEach(r => {
+        const tr = document.createElement("tr");
+        const fecha = r.fecha ? new Date(r.fecha).toLocaleDateString('es-CL') : '-';
+        const monto = r.monto ? `$${parseInt(r.monto).toLocaleString('es-CL')}` : '-';
+
+        tr.innerHTML = `
+          <td><div style="font-weight: 500;">${r.nombre}</div></td>
+          <td>
+            <div style="font-size: 12px; color: var(--color-text-light);">${r.email}</div>
+            <div style="font-size: 12px; color: var(--color-text-light);">${r.telefono}</div>
+          </td>
+          <td>${r.tipo_consulta || '-'}</td>
+          <td>
+            <div>${fecha}</div>
+            <div style="font-size: 12px; color: var(--color-text-light);">${r.hora || '-'}</div>
+          </td>
+          <td><span class="badge badge-${r.estado_pago}">${r.estado_pago || 'pendiente'}</span></td>
+          <td>
+            <span class="badge ${(r.estado_atencion === 'Atendida') ? 'badge-success' : 'badge-warning'}">
+              ${r.estado_atencion || 'Pendiente'}
+            </span>
+          </td>
+          <td style="font-weight: 500;">${monto}</td>
+          <td>
+            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+              <button class="btn btn-sm" onclick='abrirModalDetalle(${JSON.stringify(r).replace(/'/g, "&apos;")})' title="Ver detalles">👁️</button>
+              <button class="btn btn-warning btn-sm" onclick='abrirModalEditar(${JSON.stringify(r).replace(/'/g, "&apos;")})' title="Editar">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="eliminarReserva(${r.id})" title="Eliminar">🗑️</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function actualizarEstadisticas(reservas) {
+      const total = reservas.length;
+      const pagadas = reservas.filter(r => r.estado_pago === 'pagado').length;
+      const pendientes = reservas.filter(r => r.estado_pago === 'pendiente').length;
+      const atendidas = reservas.filter(r => r.estado_atencion === 'Atendida').length;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-pagadas').textContent = pagadas;
+      document.getElementById('stat-pendientes').textContent = pendientes;
+      document.getElementById('stat-atendidas').textContent = atendidas;
+    }
+
+    function aplicarFiltros() {
+      const estadoFiltro = document.getElementById('filtro-estado').value;
+      const atencionFiltro = document.getElementById('filtro-atencion').value;
+      const fechaFiltro = document.getElementById('filtro-fecha').value;
+
+      let filtradas = todasLasReservas;
+
+      if (estadoFiltro) {
+        filtradas = filtradas.filter(r => r.estado_pago === estadoFiltro);
+      }
+
+      if (atencionFiltro) {
+        filtradas = filtradas.filter(r => (r.estado_atencion || 'Pendiente') === atencionFiltro);
+      }
+
+      if (fechaFiltro) {
+        filtradas = filtradas.filter(r => {
+          if (!r.fecha) return false;
+          const reservaFecha = new Date(r.fecha).toISOString().split('T')[0];
+          return reservaFecha === fechaFiltro;
+        });
+      }
+
+      reservasFiltradas = filtradas;
+      renderizarTabla(filtradas);
+      actualizarEstadisticas(filtradas);
+    }
+
+    function limpiarFiltros() {
+      document.getElementById('filtro-estado').value = '';
+      document.getElementById('filtro-atencion').value = '';
+      document.getElementById('filtro-fecha').value = '';
+      
+      reservasFiltradas = todasLasReservas;
+      renderizarTabla(todasLasReservas);
+      actualizarEstadisticas(todasLasReservas);
+    }
+
+    function abrirModalDetalle(r) {
+      const div = document.getElementById("detalle-contenido");
+      const fecha = r.fecha ? new Date(r.fecha).toLocaleDateString('es-CL') : '-';
+      const monto = r.monto ? `$${parseInt(r.monto).toLocaleString('es-CL')}` : '-';
+      
+      div.innerHTML = `
+        <dl class="dl">
+          <div class="dl-row"><dt class="dl-term">Cliente:</dt><dd class="dl-desc">${r.nombre}</dd></div>
+          <div class="dl-row"><dt class="dl-term">Email:</dt><dd class="dl-desc">${r.email}</dd></div>
+          <div class="dl-row"><dt class="dl-term">Teléfono:</dt><dd class="dl-desc">${r.telefono}</dd></div>
+          <div class="dl-row"><dt class="dl-term">Tipo de consulta:</dt><dd class="dl-desc">${r.tipo_consulta || '-'}</dd></div>
+          <div class="dl-row"><dt class="dl-term">Fecha:</dt><dd class="dl-desc">${fecha}</dd></div>
+          <div class="dl-row"><dt class="dl-term">Hora:</dt><dd class="dl-desc">${r.hora || '-'}</dd></div>
+          <div class="dl-row"><dt class="dl-term">Estado de Pago:</dt><dd class="dl-desc"><span class="badge badge-${r.estado_pago}">${r.estado_pago || 'pendiente'}</span></dd></div>
+          <div class="dl-row"><dt class="dl-term">Estado de Atención:</dt><dd class="dl-desc"><span class="badge ${(r.estado_atencion === 'Atendida') ? 'badge-success' : 'badge-warning'}">${r.estado_atencion || 'Pendiente'}</span></dd></div>
+          <div class="dl-row"><dt class="dl-term">Monto:</dt><dd class="dl-desc" style="font-weight: 600; color: var(--color-primary);">${monto}</dd></div>
+          <div class="dl-row"><dt class="dl-term">ID Reserva:</dt><dd class="dl-desc">#${r.id}</dd></div>
+        </dl>
+      `;
+      document.getElementById("modal-detalle").style.display = "block";
+    }
+
+    function cerrarModalDetalle() {
+      document.getElementById("modal-detalle").style.display = "none";
+    }
+
+    function abrirModalEditar(r) {
+      document.getElementById("editar-id").value = r.id;
+      document.getElementById("editar-nombre").value = r.nombre;
+      document.getElementById("editar-email").value = r.email;
+      document.getElementById("editar-telefono").value = r.telefono;
+      document.getElementById("editar-consulta").value = r.tipo_consulta;
+      document.getElementById("editar-fecha").value = r.fecha ? r.fecha.split('T')[0] : "";
+      document.getElementById("editar-hora").value = r.hora || "";
+      document.getElementById("editar-pago").value = r.estado_pago;
+      document.getElementById("editar-atencion").value = r.estado_atencion || "Pendiente";
+
+      document.getElementById("modal-editar").style.display = "block";
+    }
+
+    function cerrarModalEditar() {
+      document.getElementById("modal-editar").style.display = "none";
+    }
+
+    document.getElementById("form-editar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("editar-id").value;
+
+      const payload = {
+        nombre: document.getElementById("editar-nombre").value,
+        email: document.getElementById("editar-email").value,
+        telefono: document.getElementById("editar-telefono").value,
+        tipo_consulta: document.getElementById("editar-consulta").value,
+        fecha: document.getElementById("editar-fecha").value,
+        hora: document.getElementById("editar-hora").value,
+        estado_pago: document.getElementById("editar-pago").value,
+        estado_atencion: document.getElementById("editar-atencion").value,
+        motivo: document.getElementById("editar-consulta").value,
+        monto: 30000
+      };
+
+      try {
+        const response = await fetch(`/api/reservas/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+          showAlert("Reserva actualizada correctamente", "success");
+          cerrarModalEditar();
+          cargarReservas();
+        } else {
+          throw new Error("Error en la respuesta del servidor");
+        }
+      } catch (err) {
+        showAlert("Error al guardar los cambios", "danger");
+        console.error(err);
+      }
+    });
+
+    async function eliminarReserva(id) {
+      if (!confirm("¿Estás seguro de que deseas eliminar esta reserva? Esta acción no se puede deshacer.")) return;
+      
+      try {
+        const response = await fetch(`/api/reservas/${id}`, { method: "DELETE" });
+        if (response.ok) {
+          showAlert("Reserva eliminada correctamente", "success");
+          cargarReservas();
+        } else {
+          throw new Error("Error en la respuesta del servidor");
+        }
+      } catch (err) {
+        showAlert("Error al eliminar la reserva", "danger");
+        console.error(err);
+      }
+    }
+
+    window.onclick = function(event) {
+      const modalDetalle = document.getElementById("modal-detalle");
+      const modalEditar = document.getElementById("modal-editar");
+      if (event.target === modalDetalle) modalDetalle.style.display = "none";
+      if (event.target === modalEditar) modalEditar.style.display = "none";
+    };
+
+    function showAlert(message, type = 'info') {
+      const existingAlerts = document.querySelectorAll('.alert-temp');
+      existingAlerts.forEach(alert => alert.remove());
+
+      const alertDiv = document.createElement('div');
+      alertDiv.className = `alert alert-${type} alert-temp`;
+      alertDiv.innerHTML = message;
+      
+      const container = document.querySelector('.container');
+      container.insertBefore(alertDiv, container.firstChild);
+
+      setTimeout(() => {
+        alertDiv.remove();
+      }, 4000);
+
+      alertDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  </script>
+
+  <style>
+    .modal {
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-content {
+      background: var(--color-bg-white);
+      margin: 5% auto;
+      padding: 32px;
+      border-radius: var(--radius-lg);
+      width: 90%;
+      max-width: 600px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .alert-temp {
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .modal-content {
+        margin: 10% auto;
+        width: 95%;
+        padding: 20px;
+      }
+    }
+  </style>
+</body>
+</html>
+

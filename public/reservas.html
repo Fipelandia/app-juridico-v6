@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reserva de Hora - Estudio Jurídico</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Navbar moderna -->
+  <div class="navbar">
+    <div class="navbar-container">
+      <a href="index.html" class="navbar-brand">⚖️ Estudio Jurídico</a>
+      <div class="navbar-nav">
+        <a href="index.html">Inicio</a>
+        <a href="reservas.html" class="active">Reservar Hora</a>
+        <a href="admin.html">Administración</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">📅 Reserva tu Consulta</div>
+    <div class="page-subtitle">Agenda tu cita legal de forma rápida y segura</div>
+
+    <!-- Paso 1: Selección de fecha y hora -->
+    <div class="card">
+      <div class="card-header">
+        <h4>1. Selecciona fecha y hora</h4>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label for="fecha">Fecha de la consulta</label>
+          <input type="date" id="fecha" class="form-control">
+        </div>
+        
+        <div id="horas-container" style="display:none;">
+          <label>Horarios disponibles</label>
+          <div id="horas-disponibles" class="horarios-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paso 2: Datos del cliente -->
+    <div class="card" id="form-cliente" style="display:none;">
+      <div class="card-header">
+        <h4>2. Completa tus datos</h4>
+      </div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="nombre">Nombre completo</label>
+            <input type="text" id="nombre" class="form-control" placeholder="Ingresa tu nombre">
+          </div>
+          <div class="form-group">
+            <label for="email">Correo electrónico</label>
+            <input type="email" id="email" class="form-control" placeholder="ejemplo@correo.com">
+          </div>
+        </div>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label for="telefono">Teléfono</label>
+            <input type="text" id="telefono" class="form-control" placeholder="+56 9 xxxx xxxx">
+          </div>
+          <div class="form-group">
+            <label for="tipo_consulta">Tipo de consulta</label>
+            <select id="tipo_consulta" class="form-control">
+              <option value="" disabled selected>Selecciona una opción</option>
+              <option value="Consulta Civil" data-precio="19000">Consulta Civil — $19.000</option>
+              <option value="Consulta Laboral" data-precio="15000">Consulta Laboral — $15.000</option>
+              <option value="Consulta General" data-precio="10000">Consulta General — $10.000</option>
+              <option value="Penal" data-precio="35000">Consulta Penal — $35.000</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btnContinuar" class="btn btn-primary btn-lg">
+          Continuar al Resumen
+        </button>
+      </div>
+    </div>
+
+    <!-- Paso 3: Resumen y pago -->
+    <div class="card" id="resumen" style="display:none;">
+      <div class="card-header">
+        <h4>3. Confirma y procede al pago</h4>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info">
+          <strong>Revisa los datos de tu reserva antes de proceder al pago</strong>
+        </div>
+
+        <dl class="dl">
+          <div class="dl-row">
+            <dt class="dl-term">Fecha:</dt>
+            <dd class="dl-desc" id="resumen-fecha">-</dd>
+          </div>
+          <div class="dl-row">
+            <dt class="dl-term">Hora:</dt>
+            <dd class="dl-desc" id="resumen-hora">-</dd>
+          </div>
+          <div class="dl-row">
+            <dt class="dl-term">Tipo de consulta:</dt>
+            <dd class="dl-desc" id="resumen-consulta">-</dd>
+          </div>
+          <div class="dl-row">
+            <dt class="dl-term">Monto a pagar:</dt>
+            <dd class="dl-desc">
+              <span id="resumen-monto" style="font-size: 1.25rem; font-weight: 600; color: var(--color-primary);">-</span>
+            </dd>
+          </div>
+        </dl>
+
+        <div class="d-flex gap-2 mt-3">
+          <button id="btnPagar" class="btn btn-success btn-lg">
+            💳 Pagar con Webpay
+          </button>
+          <button id="btnVolver" class="btn btn-outline-secondary" onclick="location.reload()">
+            ↩️ Empezar de Nuevo
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Estado de procesamiento -->
+    <div class="card" id="procesando" style="display:none;">
+      <div class="card-body">
+        <div class="loading-center">
+          <div class="spinner"></div>
+          <h3>Procesando tu reserva...</h3>
+          <p class="text-muted">Te redirigiremos a Webpay en un momento</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>&copy; 2025 Estudio Jurídico. Sistema de reservas online.</p>
+  </div>
+
+  <script>
+    const seleccion = { 
+      fecha: null, 
+      hora: null, 
+      tipo: null, 
+      monto: null, 
+      reserva_id: null 
+    };
+
+    // Configurar fecha mínima (hoy)
+    document.getElementById("fecha").min = new Date().toISOString().split('T')[0];
+
+    // Cargar disponibilidad cuando se selecciona fecha
+    document.getElementById("fecha").addEventListener("change", async e => {
+      const fecha = e.target.value;
+      if (!fecha) return;
+
+      try {
+        const res = await fetch(`/api/reservas/disponibles?fecha=${fecha}`);
+        const data = await res.json();
+
+        const container = document.getElementById("horas-container");
+        const grid = document.getElementById("horas-disponibles");
+        
+        container.style.display = "block";
+        grid.innerHTML = "";
+
+        const horas = ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00"];
+
+        horas.forEach(h => {
+          const btn = document.createElement("button");
+          btn.textContent = h;
+          btn.type = "button";
+          
+          const ocupada = data.ocupadas && data.ocupadas.includes(h);
+          
+          if (ocupada) {
+            btn.className = "horario ocupado";
+            btn.disabled = true;
+            btn.title = "Horario no disponible";
+          } else {
+            btn.className = "horario libre";
+            btn.onclick = () => seleccionarHora(fecha, h, btn);
+          }
+          
+          grid.appendChild(btn);
+        });
+      } catch (error) {
+        console.error("Error al cargar disponibilidad:", error);
+        showAlert("Error al cargar horarios disponibles", "danger");
+      }
+    });
+
+    function seleccionarHora(fecha, hora, btn) {
+      // Limpiar selección anterior
+      document.querySelectorAll('.horario').forEach(b => b.classList.remove('selected'));
+      
+      // Marcar como seleccionado
+      btn.classList.add('selected');
+      
+      seleccion.fecha = fecha;
+      seleccion.hora = hora;
+      
+      // Mostrar formulario de cliente
+      document.getElementById("form-cliente").style.display = "block";
+      document.getElementById("form-cliente").scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Continuar al resumen
+    document.getElementById("btnContinuar").addEventListener("click", async () => {
+      const nombre = document.getElementById("nombre").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const telefono = document.getElementById("telefono").value.trim();
+      const tipo = document.getElementById("tipo_consulta").value;
+
+      // Validaciones
+      if (!nombre || !email || !telefono || !seleccion.fecha || !seleccion.hora || !tipo) {
+        showAlert("Por favor completa todos los campos obligatorios", "warning");
+        return;
+      }
+
+      if (!validateEmail(email)) {
+        showAlert("Por favor ingresa un correo electrónico válido", "warning");
+        return;
+      }
+
+      try {
+        const opt = document.getElementById("tipo_consulta").selectedOptions[0];
+        seleccion.tipo = tipo;
+        seleccion.monto = parseInt(opt.dataset.precio);
+
+        // Crear reserva temporal
+        const res = await fetch("/api/reservas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre,
+            email,
+            telefono,
+            fecha: seleccion.fecha,
+            hora: seleccion.hora,
+            tipo_consulta: seleccion.tipo
+          })
+        });
+
+        const data = await res.json();
+        if (data.error) {
+          showAlert(data.error, "danger");
+          return;
+        }
+
+        seleccion.reserva_id = data.id;
+        seleccion.monto = data.monto;
+
+        // Mostrar resumen
+        document.getElementById("resumen-fecha").textContent = formatDateDisplay(seleccion.fecha);
+        document.getElementById("resumen-hora").textContent = seleccion.hora;
+        document.getElementById("resumen-consulta").textContent = seleccion.tipo;
+        document.getElementById("resumen-monto").textContent = `$${seleccion.monto.toLocaleString("es-CL")}`;
+        
+        document.getElementById("resumen").style.display = "block";
+        document.getElementById("resumen").scrollIntoView({ behavior: 'smooth' });
+
+      } catch (error) {
+        console.error("Error al crear reserva:", error);
+        showAlert("Error al procesar la reserva. Intenta nuevamente.", "danger");
+      }
+    });
+
+    // Proceder al pago
+    document.getElementById("btnPagar").addEventListener("click", async () => {
+      try {
+        document.getElementById("procesando").style.display = "block";
+        document.getElementById("procesando").scrollIntoView({ behavior: 'smooth' });
+
+        const res = await fetch("/api/pagos/iniciar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            reserva_id: seleccion.reserva_id, 
+            monto: seleccion.monto 
+          })
+        });
+
+        const pago = await res.json();
+        if (pago.error) {
+          showAlert(pago.error, "danger");
+          document.getElementById("procesando").style.display = "none";
+          return;
+        }
+
+        // Crear formulario para Webpay
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = pago.url;
+        form.innerHTML = `<input type="hidden" name="token_ws" value="${pago.token}">`;
+        document.body.appendChild(form);
+        form.submit();
+
+      } catch (error) {
+        console.error("Error al iniciar pago:", error);
+        showAlert("Error al procesar el pago. Intenta nuevamente.", "danger");
+        document.getElementById("procesando").style.display = "none";
+      }
+    });
+
+    // Funciones auxiliares
+    function validateEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
+    function formatDateDisplay(dateString) {
+      const date = new Date(dateString + 'T00:00:00');
+      return date.toLocaleDateString('es-CL', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    }
+
+    function showAlert(message, type = 'info') {
+      // Remover alertas existentes
+      const existingAlerts = document.querySelectorAll('.alert-temp');
+      existingAlerts.forEach(alert => alert.remove());
+
+      // Crear nueva alerta
+      const alertDiv = document.createElement('div');
+      alertDiv.className = `alert alert-${type} alert-temp`;
+      alertDiv.innerHTML = message;
+      
+      // Insertar al inicio del container
+      const container = document.querySelector('.container');
+      container.insertBefore(alertDiv, container.firstChild);
+
+      // Auto-remover después de 5 segundos
+      setTimeout(() => {
+        alertDiv.remove();
+      }, 5000);
+
+      // Scroll suave a la alerta
+      alertDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  </script>
+</body>
+</html>
